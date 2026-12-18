@@ -22,6 +22,10 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Install app icon
+        run: |
+          mkdir -p app/src/main/res/drawable-nodpi
+          curl -L https://raw.githubusercontent.com/sigma56438900-creator/Time-Widget/main/icon.png -o app/src/main/res/drawable-nodpi/app_icon.png
       - name: Build debug APK
         run: gradle assembleDebug
       - name: Upload APK
