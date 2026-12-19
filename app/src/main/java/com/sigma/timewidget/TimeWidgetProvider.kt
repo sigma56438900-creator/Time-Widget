@@ -26,10 +26,7 @@ class TimeWidgetProvider : AppWidgetProvider() {
     }
 
     override fun onDisabled(context: Context) {
-        val intent = Intent(context, TimeWidgetProvider::class.java).setAction(ACTION_TICK)
-        val pending = PendingIntent.getBroadcast(context, 0, intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(pending)
+        cancelNextUpdate(context)
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -42,19 +39,39 @@ class TimeWidgetProvider : AppWidgetProvider() {
     }
 
     private fun scheduleNextUpdate(context: Context) {
-        val intent = Intent(context, TimeWidgetProvider::class.java).setAction(ACTION_TICK)
-        val pending = PendingIntent.getBroadcast(context, 0, intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        // Align every update to the next real minute boundary instead of counting
-        // 60 seconds from the moment the widget was created (which causes drift).
-        val now = System.currentTimeMillis()
-        val nextMinute = ((now / 60_000L) + 1L) * 60_000L + 150L
-        alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextMinute, pending)
+        scheduleMinuteUpdate(context)
     }
 
     companion object {
         private const val ACTION_TICK = "com.sigma.timewidget.ACTION_TICK"
+
+        fun scheduleMinuteUpdate(context: Context) {
+            val intent = Intent(context, TimeWidgetProvider::class.java).setAction(ACTION_TICK)
+            val pending = PendingIntent.getBroadcast(
+                context, 0, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            val now = System.currentTimeMillis()
+            val nextMinute = ((now / 60_000L) + 1L) * 60_000L + 250L
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S &&
+                !alarm.canScheduleExactAlarms()
+            ) {
+                // Android requires the user to grant exact-alarm access.
+                alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextMinute, pending)
+            } else {
+                alarm.setExact(AlarmManager.RTC_WAKEUP, nextMinute, pending)
+            }
+        }
+
+        fun cancelNextUpdate(context: Context) {
+            val intent = Intent(context, TimeWidgetProvider::class.java).setAction(ACTION_TICK)
+            val pending = PendingIntent.getBroadcast(
+                context, 0, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(pending)
+        }
 
         fun updateAll(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
