@@ -228,7 +228,7 @@ class MainActivity : Activity() {
                     gravity = Gravity.CENTER
                     setTextColor(theme.text)
                     background = solid(
-                        if (theme.id == "minimal") 0x334D8DFF else 0x334FFFFFFF,
+                        if (theme.id == "minimal") 0x334D8DFF else 0x33FFFFFF,
                         dp(9).toFloat()
                     )
                 }
