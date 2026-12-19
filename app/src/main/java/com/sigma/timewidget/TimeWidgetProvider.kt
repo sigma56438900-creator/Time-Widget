@@ -7,7 +7,13 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Shader
 import android.widget.RemoteViews
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -38,9 +44,7 @@ class TimeWidgetProvider : AppWidgetProvider() {
         }
     }
 
-    private fun scheduleNextUpdate(context: Context) {
-        scheduleMinuteUpdate(context)
-    }
+    private fun scheduleNextUpdate(context: Context) = scheduleMinuteUpdate(context)
 
     companion object {
         private const val ACTION_TICK = "com.sigma.timewidget.ACTION_TICK"
@@ -57,10 +61,13 @@ class TimeWidgetProvider : AppWidgetProvider() {
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S &&
                 !alarm.canScheduleExactAlarms()
             ) {
-                // Android requires the user to grant exact-alarm access.
                 alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextMinute, pending)
             } else {
-                alarm.setExact(AlarmManager.RTC_WAKEUP, nextMinute, pending)
+                try {
+                    alarm.setExact(AlarmManager.RTC_WAKEUP, nextMinute, pending)
+                } catch (_: SecurityException) {
+                    alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextMinute, pending)
+                }
             }
         }
 
@@ -89,34 +96,85 @@ class TimeWidgetProvider : AppWidgetProvider() {
             val timePattern = if (use24) "HH:mm" else "hh:mm a"
             val time = now.format(DateTimeFormatter.ofPattern(timePattern, Locale("ru")))
             val date = now.format(DateTimeFormatter.ofPattern("EEE, d MMM", Locale("ru")))
-                .replaceFirstChar { it.uppercase(Locale("ru")) } + " · Беларусь"
+                .replaceFirstChar { it.uppercase(Locale("ru")) }
 
-            val baseColor: Int
             val textColor: Int
+            val locationColor: Int
+            val startColor: Int
+            val endColor: Int
             val accentColor: Int
+            val iconBackgroundRes: Int
             when (theme) {
-                "minimal" -> { baseColor = Color.rgb(239, 244, 255); textColor = Color.rgb(20, 33, 61); accentColor = Color.rgb(77, 141, 255) }
-                "glass" -> { baseColor = Color.rgb(18, 60, 99); textColor = Color.WHITE; accentColor = Color.rgb(64, 201, 255) }
-                "retro" -> { baseColor = Color.rgb(7, 27, 18); textColor = Color.rgb(101, 255, 145); accentColor = Color.rgb(25, 200, 90) }
-                else -> { baseColor = Color.rgb(33, 22, 75); textColor = Color.rgb(245, 232, 255); accentColor = Color.rgb(157, 77, 255) }
+                "minimal" -> {
+                    textColor = Color.rgb(20, 33, 61)
+                    locationColor = Color.rgb(74, 91, 125)
+                    startColor = Color.rgb(242, 246, 255)
+                    endColor = Color.rgb(218, 231, 255)
+                    accentColor = Color.rgb(77, 141, 255)
+                    iconBackgroundRes = R.drawable.widget_icon_bg_minimal
+                }
+                "glass" -> {
+                    textColor = Color.WHITE
+                    locationColor = Color.rgb(216, 238, 255)
+                    startColor = Color.rgb(28, 92, 138)
+                    endColor = Color.rgb(16, 45, 85)
+                    accentColor = Color.rgb(91, 218, 255)
+                    iconBackgroundRes = R.drawable.widget_icon_bg_glass
+                }
+                "retro" -> {
+                    textColor = Color.rgb(181, 255, 199)
+                    locationColor = Color.rgb(120, 221, 151)
+                    startColor = Color.rgb(7, 27, 18)
+                    endColor = Color.rgb(12, 57, 34)
+                    accentColor = Color.rgb(57, 216, 121)
+                    iconBackgroundRes = R.drawable.widget_icon_bg_retro
+                }
+                else -> {
+                    textColor = Color.rgb(245, 242, 255)
+                    locationColor = Color.rgb(216, 225, 255)
+                    startColor = Color.rgb(17, 27, 85)
+                    endColor = Color.rgb(41, 16, 79)
+                    accentColor = Color.rgb(112, 90, 255)
+                    iconBackgroundRes = R.drawable.widget_icon_bg
+                }
             }
-            val alphaColor = Color.argb((opacity * 255 / 100), Color.red(baseColor), Color.green(baseColor), Color.blue(baseColor))
+
+            val background = createWidgetBackground(startColor, endColor, accentColor, opacity)
             val views = RemoteViews(context.packageName, R.layout.time_widget).apply {
+                setImageViewBitmap(R.id.widget_background, background)
                 setTextViewText(R.id.widget_time, time)
                 setTextViewText(R.id.widget_date, date)
                 setViewVisibility(R.id.widget_date, if (showDate) android.view.View.VISIBLE else android.view.View.GONE)
+                setTextViewText(R.id.widget_location, "Беларусь · Europe/Minsk")
+                setViewVisibility(R.id.widget_location, android.view.View.VISIBLE)
                 setTextColor(R.id.widget_time, textColor)
                 setTextColor(R.id.widget_date, textColor)
-                setInt(R.id.widget_root, "setBackgroundColor", alphaColor)
-                setTextColor(R.id.widget_accent, accentColor)
-                setTextViewText(R.id.widget_accent, when (theme) {
-                    "minimal" -> "MINIMAL"
-                    "glass" -> "GLASS"
-                    "retro" -> "RETRO"
-                    else -> "TIME"
-                })
+                setTextColor(R.id.widget_location, locationColor)
+                setInt(R.id.widget_accent, "setBackgroundResource", iconBackgroundRes)
+                setTextViewText(R.id.widget_accent, "◷")
             }
             manager.updateAppWidget(id, views)
+        }
+
+        private fun createWidgetBackground(start: Int, end: Int, accent: Int, opacity: Int): Bitmap {
+            val width = 900
+            val height = 260
+            val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            val alpha = opacity * 255 / 100
+            val startWithAlpha = Color.argb(alpha, Color.red(start), Color.green(start), Color.blue(start))
+            val endWithAlpha = Color.argb(alpha, Color.red(end), Color.green(end), Color.blue(end))
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(0f, 0f, width.toFloat(), height.toFloat(), startWithAlpha, endWithAlpha, Shader.TileMode.CLAMP)
+            }
+            val bounds = RectF(2f, 2f, width - 2f, height - 2f)
+            canvas.drawRoundRect(bounds, 46f, 46f, paint)
+            paint.shader = null
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 5f
+            paint.color = Color.argb((alpha * 0.72f).toInt(), Color.red(accent), Color.green(accent), Color.blue(accent))
+            canvas.drawRoundRect(bounds, 46f, 46f, paint)
+            return bitmap
         }
     }
 }
