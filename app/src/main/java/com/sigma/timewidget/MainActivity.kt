@@ -29,6 +29,7 @@ class MainActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("widget_settings", MODE_PRIVATE) }
     private lateinit var previewTime: TextView
     private lateinit var previewDate: TextView
+    private lateinit var previewCard: LinearLayout
     private lateinit var themeContainer: LinearLayout
     private lateinit var formatButton: Button
     private lateinit var dateSwitch: Switch
@@ -86,32 +87,24 @@ class MainActivity : Activity() {
         titleBlock.addView(text("Time Widget", 21f, Color.WHITE, true))
         titleBlock.addView(text("Часы для главного экрана", 12f, 0xFF9CA8D0.toInt()))
         top.addView(titleBlock, LinearLayout.LayoutParams(0, -2, 1f))
-        val gear = TextView(this).apply {
-            text = "⚙"
-            textSize = 23f
-            gravity = Gravity.CENTER
-            setTextColor(0xFFD8CCFF.toInt())
-            background = solid(0xFF17143D.toInt(), dp(28).toFloat(), 0xFF37306E.toInt())
-        }
-        top.addView(gear, LinearLayout.LayoutParams(dp(48), dp(48)))
         content.addView(top)
 
         content.addView(text("Твоё время. Твой стиль.", 27f, Color.WHITE, true), params(0, 22, 0, 3))
         content.addView(text("Настрой часы на главном экране", 14f, 0xFFA8B1D0.toInt()), params(0, 0, 0, 18))
 
-        val preview = LinearLayout(this).apply {
+        previewCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(dp(17), dp(17), dp(17), dp(17))
             background = gradient(intArrayOf(0xFF111C4B.toInt(), 0xFF101238.toInt(), 0xFF24104D.toInt()), dp(25).toFloat(), 0xFF6354FF.toInt(), dp(1))
         }
         val previewCaption = text("ПРЕДПРОСМОТР ВИДЖЕТА", 10f, 0xFFB8C5FF.toInt(), true).apply { letterSpacing = 0.13f }
-        preview.addView(previewCaption)
+        previewCard.addView(previewCaption)
         previewTime = text("--:--", 48f, Color.WHITE, true).apply { gravity = Gravity.CENTER; includeFontPadding = false }
-        preview.addView(previewTime, params(0, 4, 0, 0))
+        previewCard.addView(previewTime, params(0, 4, 0, 0))
         previewDate = text("Загрузка даты", 13f, 0xFFD6DDF7.toInt()).apply { gravity = Gravity.CENTER }
-        preview.addView(previewDate, params(0, 0, 0, 1))
-        content.addView(preview, params(0, 0, 0, 22))
+        previewCard.addView(previewDate, params(0, 0, 0, 1))
+        content.addView(previewCard, params(0, 0, 0, 22))
 
         content.addView(sectionTitle("Выбери оформление"))
         themeContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -242,6 +235,11 @@ class MainActivity : Activity() {
         previewDate.text = now.format(DateTimeFormatter.ofPattern("EEE, d MMMM", Locale("ru"))
             .withLocale(Locale("ru"))) + "  ·  Беларусь"
         previewDate.visibility = if (prefs.getBoolean("show_date", true)) View.VISIBLE else View.GONE
+        previewCard.background = if (theme.id == "minimal") {
+            gradient(intArrayOf(0xFFF2F6FF.toInt(), 0xFFE0EAFF.toInt()), dp(25).toFloat(), theme.accent, dp(1))
+        } else {
+            gradient(intArrayOf(theme.accent, theme.background, theme.background, 0xFF16113D.toInt()), dp(25).toFloat(), theme.secondaryAccent, dp(1))
+        }
         opacityLabel.text = "Прозрачность фона: ${prefs.getInt("opacity", 90)}%"
     }
 
