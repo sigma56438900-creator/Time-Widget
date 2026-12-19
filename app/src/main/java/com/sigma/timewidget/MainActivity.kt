@@ -185,31 +185,38 @@ class MainActivity : Activity() {
 
     private fun buildThemeButtons() {
         themeContainer.removeAllViews()
-        themes.chunked(2).forEach { pair ->
+
+        themes.chunked(2).forEachIndexed { rowIndex, pair ->
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
             }
+
             pair.forEach { theme ->
                 val selected = theme.id == selectedTheme
-                val colors = when (theme.id) {
-                    "minimal" -> intArrayOf(0xFFF5F8FF.toInt(), 0xFFDCE8FF.toInt())
-                    "glass" -> intArrayOf(0xFF3479A8.toInt(), 0xFF102D55.toInt())
-                    "retro" -> intArrayOf(0xFF092417.toInt(), 0xFF06140E.toInt())
-                    else -> intArrayOf(0xFF29206B.toInt(), 0xFF100D35.toInt())
+                val palette = when (theme.id) {
+                    "minimal" -> intArrayOf(0xFFF7FAFF.toInt(), 0xFFDCE8FF.toInt())
+                    "glass" -> intArrayOf(0xFF3D91C2.toInt(), 0xFF12365F.toInt())
+                    "retro" -> intArrayOf(0xFF123D29.toInt(), 0xFF06170F.toInt())
+                    else -> intArrayOf(0xFF4930A4.toInt(), 0xFF151039.toInt())
                 }
+                val accent = theme.accent
+                val mainText = theme.text
+                val secondaryText = if (theme.id == "minimal") 0xFF53627F.toInt() else 0xFFD5DDF5.toInt()
+
                 val tile = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
-                    gravity = Gravity.CENTER
-                    setPadding(dp(9), dp(9), dp(9), dp(9))
+                    gravity = Gravity.CENTER_HORIZONTAL
+                    setPadding(dp(12), dp(11), dp(12), dp(11))
                     background = gradient(
-                        colors,
-                        dp(19).toFloat(),
-                        if (selected) theme.accent else 0xFF303958.toInt(),
+                        palette,
+                        dp(22).toFloat(),
+                        if (selected) accent else 0x553F5278,
                         if (selected) dp(2) else dp(1)
                     )
                     isClickable = true
                     isFocusable = true
+                    contentDescription = "Тема ${theme.title}" + if (selected) ", выбрана" else ""
                     setOnClickListener {
                         selectedTheme = theme.id
                         prefs.edit().putString("theme", selectedTheme).apply()
@@ -218,56 +225,76 @@ class MainActivity : Activity() {
                     }
                 }
 
-                val topLine = LinearLayout(this).apply {
+                val header = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
                 }
-                val clockMark = TextView(this).apply {
-                    text = "◷"
-                    textSize = 13f
+                val icon = TextView(this).apply {
+                    text = when (theme.id) {
+                        "neon" -> "✦"
+                        "minimal" -> "◌"
+                        "glass" -> "◇"
+                        else -> "▦"
+                    }
+                    textSize = 17f
                     gravity = Gravity.CENTER
-                    setTextColor(theme.text)
+                    setTextColor(mainText)
                     background = solid(
                         if (theme.id == "minimal") 0x334D8DFF else 0x33FFFFFF,
-                        dp(9).toFloat()
+                        dp(11).toFloat()
                     )
                 }
-                topLine.addView(clockMark, LinearLayout.LayoutParams(dp(25), dp(25)))
-                val topSpacer = View(this)
-                topLine.addView(topSpacer, LinearLayout.LayoutParams(0, 1, 1f))
+                header.addView(icon, LinearLayout.LayoutParams(dp(34), dp(34)))
+                val spacer = View(this)
+                header.addView(spacer, LinearLayout.LayoutParams(0, 1, 1f))
                 if (selected) {
-                    topLine.addView(text("✓", 13f, theme.accent, true).apply {
+                    val chosen = TextView(this).apply {
+                        text = "✓ ВЫБРАНО"
+                        textSize = 8f
+                        letterSpacing = 0.04f
+                        typeface = Typeface.DEFAULT_BOLD
                         gravity = Gravity.CENTER
-                    }, LinearLayout.LayoutParams(dp(22), dp(22)))
+                        setTextColor(if (theme.id == "minimal") 0xFF245DB8.toInt() else mainText)
+                        background = solid(
+                            if (theme.id == "minimal") 0x334D8DFF else 0x33FFFFFF,
+                            dp(20).toFloat()
+                        )
+                        setPadding(dp(8), dp(5), dp(8), dp(5))
+                    }
+                    header.addView(chosen)
+                } else {
+                    header.addView(text("ПРЕДСТАВЛЕНИЕ", 8f, secondaryText, true).apply {
+                        letterSpacing = 0.06f
+                    })
                 }
-                tile.addView(topLine, LinearLayout.LayoutParams(-1, dp(25)))
+                tile.addView(header, LinearLayout.LayoutParams(-1, dp(34)))
 
-                tile.addView(text("14:37", 25f, theme.text, true).apply {
+                tile.addView(text("14:37", 29f, mainText, true).apply {
                     gravity = Gravity.CENTER
                     includeFontPadding = false
-                    letterSpacing = -0.035f
-                }, params(0, 5, 0, 0))
+                    letterSpacing = -0.045f
+                }, params(0, 8, 0, 0))
 
-                tile.addView(text("Сб, 19 декабря", 9f, theme.text).apply {
+                tile.addView(text("Сб, 19 декабря", 10f, secondaryText).apply {
                     gravity = Gravity.CENTER
-                    alpha = 0.82f
-                }, params(0, 2, 0, 0))
+                }, params(0, 4, 0, 0))
 
-                val accentLine = View(this).apply {
-                    background = solid(theme.accent, dp(3).toFloat())
+                val divider = View(this).apply {
+                    background = solid(accent, dp(2).toFloat())
+                    alpha = 0.95f
                 }
-                tile.addView(accentLine, LinearLayout.LayoutParams(dp(25), dp(3)).apply {
+                tile.addView(divider, LinearLayout.LayoutParams(dp(42), dp(3)).apply {
                     gravity = Gravity.CENTER
-                    topMargin = dp(7)
+                    topMargin = dp(10)
                 })
 
-                tile.addView(text(theme.title, 10f, theme.text, true).apply {
+                tile.addView(text(theme.title, 10f, mainText, true).apply {
                     gravity = Gravity.CENTER
-                    letterSpacing = 0.09f
-                }, params(0, 5, 0, 0))
+                    letterSpacing = 0.14f
+                }, params(0, 7, 0, 0))
 
-                row.addView(tile, LinearLayout.LayoutParams(0, dp(132), 1f).apply {
-                    setMargins(dp(3), dp(4), dp(5), dp(7))
+                row.addView(tile, LinearLayout.LayoutParams(0, dp(154), 1f).apply {
+                    setMargins(dp(3), dp(5), dp(5), dp(7))
                 })
             }
             themeContainer.addView(row)
