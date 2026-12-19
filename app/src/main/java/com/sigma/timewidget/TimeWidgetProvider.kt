@@ -38,9 +38,7 @@ class TimeWidgetProvider : AppWidgetProvider() {
         }
     }
 
-    private fun scheduleNextUpdate(context: Context) {
-        scheduleMinuteUpdate(context)
-    }
+    private fun scheduleNextUpdate(context: Context) = scheduleMinuteUpdate(context)
 
     companion object {
         private const val ACTION_TICK = "com.sigma.timewidget.ACTION_TICK"
@@ -57,7 +55,6 @@ class TimeWidgetProvider : AppWidgetProvider() {
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S &&
                 !alarm.canScheduleExactAlarms()
             ) {
-                // Android requires the user to grant exact-alarm access.
                 alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextMinute, pending)
             } else {
                 alarm.setExact(AlarmManager.RTC_WAKEUP, nextMinute, pending)
@@ -82,39 +79,57 @@ class TimeWidgetProvider : AppWidgetProvider() {
         private fun updateWidget(context: Context, manager: AppWidgetManager, id: Int) {
             val prefs = context.getSharedPreferences("widget_settings", Context.MODE_PRIVATE)
             val theme = prefs.getString("theme", "neon") ?: "neon"
-            val opacity = prefs.getInt("opacity", 90).coerceIn(45, 100)
             val showDate = prefs.getBoolean("show_date", true)
             val use24 = prefs.getBoolean("24h", true)
             val now = ZonedDateTime.now(ZoneId.of("Europe/Minsk"))
             val timePattern = if (use24) "HH:mm" else "hh:mm a"
             val time = now.format(DateTimeFormatter.ofPattern(timePattern, Locale("ru")))
             val date = now.format(DateTimeFormatter.ofPattern("EEE, d MMM", Locale("ru")))
-                .replaceFirstChar { it.uppercase(Locale("ru")) } + " · Беларусь"
+                .replaceFirstChar { it.uppercase(Locale("ru")) }
 
-            val baseColor: Int
             val textColor: Int
-            val accentColor: Int
+            val locationColor: Int
+            val backgroundRes: Int
+            val iconBackgroundRes: Int
             when (theme) {
-                "minimal" -> { baseColor = Color.rgb(239, 244, 255); textColor = Color.rgb(20, 33, 61); accentColor = Color.rgb(77, 141, 255) }
-                "glass" -> { baseColor = Color.rgb(18, 60, 99); textColor = Color.WHITE; accentColor = Color.rgb(64, 201, 255) }
-                "retro" -> { baseColor = Color.rgb(7, 27, 18); textColor = Color.rgb(101, 255, 145); accentColor = Color.rgb(25, 200, 90) }
-                else -> { baseColor = Color.rgb(33, 22, 75); textColor = Color.rgb(245, 232, 255); accentColor = Color.rgb(157, 77, 255) }
+                "minimal" -> {
+                    textColor = Color.rgb(20, 33, 61)
+                    locationColor = Color.rgb(74, 91, 125)
+                    backgroundRes = R.drawable.widget_bg_minimal
+                    iconBackgroundRes = R.drawable.widget_icon_bg_minimal
+                }
+                "glass" -> {
+                    textColor = Color.WHITE
+                    locationColor = Color.rgb(216, 238, 255)
+                    backgroundRes = R.drawable.widget_bg_glass
+                    iconBackgroundRes = R.drawable.widget_icon_bg_glass
+                }
+                "retro" -> {
+                    textColor = Color.rgb(181, 255, 199)
+                    locationColor = Color.rgb(120, 221, 151)
+                    backgroundRes = R.drawable.widget_bg_retro
+                    iconBackgroundRes = R.drawable.widget_icon_bg_retro
+                }
+                else -> {
+                    textColor = Color.rgb(245, 242, 255)
+                    locationColor = Color.rgb(216, 225, 255)
+                    backgroundRes = R.drawable.widget_bg_neon
+                    iconBackgroundRes = R.drawable.widget_icon_bg
+                }
             }
-            val alphaColor = Color.argb((opacity * 255 / 100), Color.red(baseColor), Color.green(baseColor), Color.blue(baseColor))
+
             val views = RemoteViews(context.packageName, R.layout.time_widget).apply {
                 setTextViewText(R.id.widget_time, time)
                 setTextViewText(R.id.widget_date, date)
                 setViewVisibility(R.id.widget_date, if (showDate) android.view.View.VISIBLE else android.view.View.GONE)
+                setTextViewText(R.id.widget_location, "Беларусь · Europe/Minsk")
+                setViewVisibility(R.id.widget_location, if (showDate) android.view.View.VISIBLE else android.view.View.GONE)
                 setTextColor(R.id.widget_time, textColor)
                 setTextColor(R.id.widget_date, textColor)
-                setInt(R.id.widget_root, "setBackgroundColor", alphaColor)
-                setTextColor(R.id.widget_accent, accentColor)
-                setTextViewText(R.id.widget_accent, when (theme) {
-                    "minimal" -> "MINIMAL"
-                    "glass" -> "GLASS"
-                    "retro" -> "RETRO"
-                    else -> "TIME"
-                })
+                setTextColor(R.id.widget_location, locationColor)
+                setInt(R.id.widget_root, "setBackgroundResource", backgroundRes)
+                setInt(R.id.widget_accent, "setBackgroundResource", iconBackgroundRes)
+                setTextViewText(R.id.widget_accent, "◷")
             }
             manager.updateAppWidget(id, views)
         }
