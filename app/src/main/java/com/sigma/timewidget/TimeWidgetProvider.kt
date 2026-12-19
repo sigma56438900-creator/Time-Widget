@@ -46,7 +46,11 @@ class TimeWidgetProvider : AppWidgetProvider() {
         val pending = PendingIntent.getBroadcast(context, 0, intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        alarm.setRepeating(AlarmManager.RTC, System.currentTimeMillis() + 60_000L, 60_000L, pending)
+        // Align every update to the next real minute boundary instead of counting
+        // 60 seconds from the moment the widget was created (which causes drift).
+        val now = System.currentTimeMillis()
+        val nextMinute = ((now / 60_000L) + 1L) * 60_000L + 150L
+        alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextMinute, pending)
     }
 
     companion object {
