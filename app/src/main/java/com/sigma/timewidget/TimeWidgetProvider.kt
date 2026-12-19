@@ -63,7 +63,11 @@ class TimeWidgetProvider : AppWidgetProvider() {
             ) {
                 alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextMinute, pending)
             } else {
-                alarm.setExact(AlarmManager.RTC_WAKEUP, nextMinute, pending)
+                try {
+                    alarm.setExact(AlarmManager.RTC_WAKEUP, nextMinute, pending)
+                } catch (_: SecurityException) {
+                    alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextMinute, pending)
+                }
             }
         }
 
@@ -142,7 +146,7 @@ class TimeWidgetProvider : AppWidgetProvider() {
                 setTextViewText(R.id.widget_date, date)
                 setViewVisibility(R.id.widget_date, if (showDate) android.view.View.VISIBLE else android.view.View.GONE)
                 setTextViewText(R.id.widget_location, "Беларусь · Europe/Minsk")
-                setViewVisibility(R.id.widget_location, if (showDate) android.view.View.VISIBLE else android.view.View.GONE)
+                setViewVisibility(R.id.widget_location, android.view.View.VISIBLE)
                 setTextColor(R.id.widget_time, textColor)
                 setTextColor(R.id.widget_date, textColor)
                 setTextColor(R.id.widget_location, locationColor)
