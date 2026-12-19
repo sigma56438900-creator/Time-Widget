@@ -4,6 +4,13 @@ import android.app.Activity
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.Build
+import android.provider.Settings
+import android.net.Uri
+import android.app.AlarmManager
+import android.app.AlertDialog
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
@@ -26,6 +33,14 @@ class MainActivity : Activity() {
     private lateinit var dateSwitch: Switch
     private lateinit var opacityLabel: TextView
     private var selectedTheme = "neon"
+    private val clockHandler = Handler(Looper.getMainLooper())
+    private val clockRefresh = object : Runnable {
+        override fun run() {
+            refreshPreview()
+            val now = System.currentTimeMillis()
+            clockHandler.postDelayed(this, 60_000L - (now % 60_000L) + 250L)
+        }
+    }
     private val themes = listOf(
         Theme("neon", "NEON", 0xFF21164B.toInt(), 0xFFE9D7FF.toInt(), 0xFF9D4DFF.toInt(), "Фиолетовое свечение"),
         Theme("minimal", "MINIMAL", 0xFFF0F4FF.toInt(), 0xFF14213D.toInt(), 0xFF4D8DFF.toInt(), "Чистый светлый стиль"),
@@ -38,6 +53,37 @@ class MainActivity : Activity() {
         selectedTheme = prefs.getString("theme", "neon") ?: "neon"
         buildScreen()
         refreshPreview()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshPreview()
+        clockHandler.removeCallbacks(clockRefresh)
+        val now = System.currentTimeMillis()
+        clockHandler.postDelayed(clockRefresh, 60_000L - (now % 60_000L) + 250L)
+        checkExactAlarmAccess()
+    }
+
+    override fun onPause() {
+        clockHandler.removeCallbacks(clockRefresh)
+        super.onPause()
+    }
+
+    private fun checkExactAlarmAccess() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        val alarmManager = getSystemService(ALARM_SERVICE) as AlarmManager
+        if (alarmManager.canScheduleExactAlarms()) return
+        AlertDialog.Builder(this)
+            .setTitle("Точное обновление времени")
+            .setMessage("Чтобы виджет переключал минуты максимально точно, Android должен разрешить точные будильники. Интернет и GPS не нужны.")
+            .setPositiveButton("Открыть настройки") { _, _ ->
+                startActivity(Intent(
+                    Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                    Uri.parse("package:$packageName")
+                ))
+            }
+            .setNegativeButton("Позже", null)
+            .show()
     }
 
     private fun buildScreen() {
