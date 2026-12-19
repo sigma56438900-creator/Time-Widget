@@ -192,12 +192,19 @@ class MainActivity : Activity() {
                 val tile = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER
-                    setPadding(dp(8), dp(12), dp(8), dp(10))
-                    background = if (selected) {
-                        gradient(intArrayOf(theme.accent, theme.background, theme.background, 0xFF34105C.toInt()), dp(18).toFloat(), theme.accent, dp(2))
-                    } else {
-                        solid(0xFF111631.toInt(), dp(18).toFloat(), 0xFF30365F.toInt())
+                    setPadding(dp(9), dp(10), dp(9), dp(10))
+                    val tileColors = when (theme.id) {
+                        "minimal" -> intArrayOf(0xFFF2F6FF.toInt(), 0xFFDCE8FF.toInt())
+                        "glass" -> intArrayOf(0xFF245A82.toInt(), 0xFF102D55.toInt())
+                        "retro" -> intArrayOf(0xFF071B12.toInt(), 0xFF0C3922.toInt())
+                        else -> intArrayOf(0xFF111B55.toInt(), 0xFF29104F.toInt())
                     }
+                    background = gradient(
+                        tileColors,
+                        dp(18).toFloat(),
+                        if (selected) theme.accent else 0xFF30365F.toInt(),
+                        if (selected) dp(2) else dp(1)
+                    )
                     setOnClickListener {
                         selectedTheme = theme.id
                         prefs.edit().putString("theme", selectedTheme).apply()
@@ -205,11 +212,16 @@ class MainActivity : Activity() {
                         refreshPreview()
                     }
                 }
-                val sample = text("14:37", 26f, theme.text, true).apply { gravity = Gravity.CENTER; includeFontPadding = false }
+                val sample = text("14:37", 25f, theme.text, true).apply {
+                    gravity = Gravity.CENTER
+                    includeFontPadding = false
+                }
                 tile.addView(sample)
-                tile.addView(text("Сб, 19 дек.", 11f, theme.text).apply { gravity = Gravity.CENTER })
-                val name = text((if (selected) "✓  " else "") + theme.title, 12f, if (selected) Color.WHITE else 0xFFADB6D5.toInt(), true)
-                name.gravity = Gravity.CENTER
+                tile.addView(text("Сб, 19 дек.", 10f, theme.text).apply {
+                    gravity = Gravity.CENTER
+                })
+                val name = text((if (selected) "✓  " else "") + theme.title, 12f,
+                    theme.text, true).apply { gravity = Gravity.CENTER }
                 tile.addView(name, params(0, 7, 0, 0))
                 row.addView(tile, LinearLayout.LayoutParams(0, dp(112), 1f).apply {
                     setMargins(dp(3), dp(4), dp(5), dp(7))
