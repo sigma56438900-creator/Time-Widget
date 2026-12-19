@@ -1,17 +1,16 @@
 package com.sigma.timewidget
 
 import android.app.Activity
+import android.app.AlarmManager
+import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
-import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
-import android.os.Build
-import android.provider.Settings
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
-import android.app.AlarmManager
-import android.app.AlertDialog
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
@@ -20,8 +19,9 @@ import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
-import java.time.ZonedDateTime
+import android.widget.Toast
 import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -34,130 +34,112 @@ class MainActivity : Activity() {
     private lateinit var dateSwitch: Switch
     private lateinit var opacityLabel: TextView
     private var selectedTheme = "neon"
-    private val clockHandler = Handler(Looper.getMainLooper())
-    private val clockRefresh = object : Runnable {
-        override fun run() {
-            refreshPreview()
-            val now = System.currentTimeMillis()
-            clockHandler.postDelayed(this, 60_000L - (now % 60_000L) + 250L)
-        }
-    }
+
     private val themes = listOf(
-        Theme("neon", "NEON", 0xFF21164B.toInt(), 0xFFE9D7FF.toInt(), 0xFF9D4DFF.toInt(), "Фиолетовое свечение"),
-        Theme("minimal", "MINIMAL", 0xFFF0F4FF.toInt(), 0xFF14213D.toInt(), 0xFF4D8DFF.toInt(), "Чистый светлый стиль"),
-        Theme("glass", "GLASS", 0xCC123C63.toInt(), 0xFFFFFFFF.toInt(), 0xFF40C9FF.toInt(), "Холодное стекло"),
-        Theme("retro", "RETRO", 0xFF071B12.toInt(), 0xFF65FF91.toInt(), 0xFF19C85A.toInt(), "Зелёные цифровые часы")
+        Theme("neon", "NEON", "Фиолетовый неон", 0xFF090D2B.toInt(), 0xFFF5F2FF.toInt(), 0xFF8A42FF.toInt(), 0xFF00D9FF.toInt()),
+        Theme("minimal", "MINIMAL", "Чистый и спокойный", 0xFFEEF3FF.toInt(), 0xFF14213D.toInt(), 0xFF4D8DFF.toInt(), 0xFF9ABEFF.toInt()),
+        Theme("glass", "GLASS", "Холодное стекло", 0xCC153B62.toInt(), Color.WHITE, 0xFF40C9FF.toInt(), 0xFF9BEAFF.toInt()),
+        Theme("retro", "RETRO", "Цифровой ретро", 0xFF071B12.toInt(), 0xFFB5FFC7.toInt(), 0xFF39D879.toInt(), 0xFF8BFFAD.toInt())
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         selectedTheme = prefs.getString("theme", "neon") ?: "neon"
+        window.statusBarColor = Color.rgb(5, 8, 27)
+        window.navigationBarColor = Color.rgb(5, 8, 27)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            window.decorView.systemUiVisibility = 0
+        }
         buildScreen()
         refreshPreview()
-    }
-
-    override fun onResume() {
-        super.onResume()
-        refreshPreview()
-        clockHandler.removeCallbacks(clockRefresh)
-        val now = System.currentTimeMillis()
-        clockHandler.postDelayed(clockRefresh, 60_000L - (now % 60_000L) + 250L)
         checkExactAlarmAccess()
-    }
-
-    override fun onPause() {
-        clockHandler.removeCallbacks(clockRefresh)
-        super.onPause()
-    }
-
-    private fun checkExactAlarmAccess() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
-        val alarmManager = getSystemService(ALARM_SERVICE) as AlarmManager
-        if (alarmManager.canScheduleExactAlarms()) return
-        AlertDialog.Builder(this)
-            .setTitle("Точное обновление времени")
-            .setMessage("Чтобы виджет переключал минуты максимально точно, Android должен разрешить точные будильники. Интернет и GPS не нужны.")
-            .setPositiveButton("Открыть настройки") { _, _ ->
-                startActivity(Intent(
-                    Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
-                    Uri.parse("package:$packageName")
-                ))
-            }
-            .setNegativeButton("Позже", null)
-            .show()
     }
 
     private fun buildScreen() {
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(18), dp(20), dp(24))
-            setBackgroundColor(Color.rgb(8, 10, 25))
+            setBackgroundColor(Color.rgb(5, 8, 27))
         }
-        val scroll = ScrollView(this).apply { isFillViewport = true }
-        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val scroll = ScrollView(this).apply { isFillViewport = true; clipToPadding = false }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(18), dp(20), dp(28))
+        }
         scroll.addView(content)
 
-        val header = TextView(this).apply {
-            text = "TIME WIDGET"
-            textSize = 12f
-            letterSpacing = 0.22f
-            setTextColor(0xFFB88CFF.toInt())
-            typeface = Typeface.DEFAULT_BOLD
+        val top = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
         }
-        content.addView(header)
-        content.addView(label("Твоё время. Твой стиль.", 27f, Color.WHITE, true), margin(0, 5, 0, 4))
-        content.addView(label("Настрой часы на главном экране", 14f, 0xFF9BA5C5.toInt()), margin(0, 0, 0, 20))
+        val logo = TextView(this).apply {
+            text = "◷"
+            textSize = 31f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = gradient(intArrayOf(0xFF00C8FF.toInt(), 0xFF5146FF.toInt(), 0xFFB52DFF.toInt()), dp(22).toFloat())
+        }
+        top.addView(logo, LinearLayout.LayoutParams(dp(58), dp(58)))
+        val titleBlock = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(13), 0, 0, 0)
+        }
+        titleBlock.addView(text("Time Widget", 21f, Color.WHITE, true))
+        titleBlock.addView(text("Часы для главного экрана", 12f, 0xFF9CA8D0.toInt()))
+        top.addView(titleBlock, LinearLayout.LayoutParams(0, -2, 1f))
+        val gear = TextView(this).apply {
+            text = "⚙"
+            textSize = 23f
+            gravity = Gravity.CENTER
+            setTextColor(0xFFD8CCFF.toInt())
+            background = solid(0xFF17143D.toInt(), dp(28).toFloat(), 0xFF37306E.toInt())
+        }
+        top.addView(gear, LinearLayout.LayoutParams(dp(48), dp(48)))
+        content.addView(top)
 
-        val previewCard = card(0xFF171B39.toInt())
-        previewCard.addView(label("ПРЕДПРОСМОТР", 11f, 0xFFB7A0E8.toInt(), true), margin(0, 0, 0, 10))
-        previewTime = label("--:--", 48f, Color.WHITE, true).apply { gravity = Gravity.CENTER }
-        previewDate = label("Загрузка даты", 14f, 0xFFD4D8EA.toInt()).apply { gravity = Gravity.CENTER }
-        previewCard.addView(previewTime)
-        previewCard.addView(previewDate, margin(0, 2, 0, 8))
-        content.addView(previewCard, margin(0, 0, 0, 20))
+        content.addView(text("Твоё время. Твой стиль.", 27f, Color.WHITE, true), params(0, 22, 0, 3))
+        content.addView(text("Настрой часы на главном экране", 14f, 0xFFA8B1D0.toInt()), params(0, 0, 0, 18))
+
+        val preview = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(17), dp(17), dp(17), dp(17))
+            background = gradient(intArrayOf(0xFF111C4B.toInt(), 0xFF101238.toInt(), 0xFF24104D.toInt()), dp(25).toFloat(), 0xFF6354FF.toInt(), dp(1))
+        }
+        val previewCaption = text("ПРЕДПРОСМОТР ВИДЖЕТА", 10f, 0xFFB8C5FF.toInt(), true).apply { letterSpacing = 0.13f }
+        preview.addView(previewCaption)
+        previewTime = text("--:--", 48f, Color.WHITE, true).apply { gravity = Gravity.CENTER; includeFontPadding = false }
+        preview.addView(previewTime, params(0, 4, 0, 0))
+        previewDate = text("Загрузка даты", 13f, 0xFFD6DDF7.toInt()).apply { gravity = Gravity.CENTER }
+        preview.addView(previewDate, params(0, 0, 0, 1))
+        content.addView(preview, params(0, 0, 0, 22))
 
         content.addView(sectionTitle("Выбери оформление"))
-        themeContainer = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-        }
-        themes.chunked(2).forEach { pair ->
-            val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            pair.forEach { theme ->
-                val button = Button(this).apply {
-                    text = theme.title + "\n" + theme.subtitle
-                    textSize = 12f
-                    isAllCaps = false
-                    setTextColor(theme.textColor)
-                    setBackgroundColor(theme.background)
-                    setOnClickListener {
-                        selectedTheme = theme.id
-                        prefs.edit().putString("theme", selectedTheme).apply()
-                        refreshPreview()
-                        buildThemeButtons()
-                    }
-                }
-                line.addView(button, LinearLayout.LayoutParams(0, dp(82), 1f).apply {
-                    setMargins(dp(3), dp(3), dp(3), dp(3))
-                })
-            }
-            themeContainer.addView(line)
-        }
-        content.addView(themeContainer, margin(0, 0, 0, 18))
+        themeContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        content.addView(themeContainer, params(0, 0, 0, 20))
         buildThemeButtons()
 
         content.addView(sectionTitle("Параметры часов"))
+        val settings = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = solid(0xFF111631.toInt(), dp(22).toFloat(), 0xFF252D58.toInt())
+            setPadding(dp(15), dp(7), dp(15), dp(7))
+        }
         formatButton = Button(this).apply {
             isAllCaps = false
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            background = solid(0xFF25234F.toInt(), dp(14).toFloat())
             setOnClickListener {
-                val next = !(prefs.getBoolean("24h", true))
-                prefs.edit().putBoolean("24h", next).apply()
+                prefs.edit().putBoolean("24h", !prefs.getBoolean("24h", true)).apply()
                 updateFormatLabel()
                 refreshPreview()
             }
         }
-        content.addView(settingRow("Формат времени", "Нажми, чтобы переключить", formatButton))
+        settings.addView(settingRow("Формат времени", "12 или 24 часа", formatButton), params(0, 5, 0, 8))
+
         dateSwitch = Switch(this).apply {
             text = "Показывать дату"
+            textSize = 14f
             setTextColor(Color.WHITE)
             isChecked = prefs.getBoolean("show_date", true)
             setOnCheckedChangeListener { _, checked ->
@@ -165,13 +147,14 @@ class MainActivity : Activity() {
                 refreshPreview()
             }
         }
-        content.addView(dateSwitch, margin(4, 12, 4, 12))
-
-        opacityLabel = label("Прозрачность фона: 90%", 14f, Color.WHITE)
-        content.addView(opacityLabel, margin(0, 8, 0, 4))
+        settings.addView(dateSwitch, params(0, 4, 0, 4))
+        opacityLabel = text("Прозрачность фона: 90%", 13f, 0xFFE2E7FF.toInt())
+        settings.addView(opacityLabel, params(0, 7, 0, 0))
         val opacity = SeekBar(this).apply {
             max = 55
             progress = prefs.getInt("opacity", 90).coerceIn(45, 100) - 45
+            progressTintList = android.content.res.ColorStateList.valueOf(0xFF8650FF.toInt())
+            thumbTintList = android.content.res.ColorStateList.valueOf(0xFFB44CFF.toInt())
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                     val value = progress + 45
@@ -183,21 +166,24 @@ class MainActivity : Activity() {
                 override fun onStopTrackingTouch(seekBar: SeekBar?) {}
             })
         }
-        content.addView(opacity)
+        settings.addView(opacity, params(0, 0, 0, 5))
+        content.addView(settings, params(0, 0, 0, 18))
 
         val apply = Button(this).apply {
             text = "✓   ПРИМЕНИТЬ ДИЗАЙН"
             textSize = 15f
             isAllCaps = false
+            typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
-            setBackgroundColor(0xFF793DFF.toInt())
+            background = gradient(intArrayOf(0xFF087DFF.toInt(), 0xFF633BFF.toInt(), 0xFFC52DDF.toInt()), dp(18).toFloat())
+            minHeight = dp(54)
             setOnClickListener {
                 TimeWidgetProvider.updateAll(this@MainActivity)
-                android.widget.Toast.makeText(this@MainActivity, "Дизайн виджета обновлён", android.widget.Toast.LENGTH_SHORT).show()
+                Toast.makeText(this@MainActivity, "Дизайн виджета обновлён", Toast.LENGTH_SHORT).show()
             }
         }
-        content.addView(apply, LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(18) })
-        content.addView(label("Часовой пояс: Europe/Minsk · Беларусь", 12f, 0xFF7F89A9.toInt()), margin(0, 16, 0, 0))
+        content.addView(apply, LinearLayout.LayoutParams(-1, dp(56)).apply { topMargin = dp(2) })
+        content.addView(text("Часовой пояс  ·  Europe/Minsk · Беларусь", 12f, 0xFF9AA5C9.toInt()).apply { gravity = Gravity.CENTER }, params(0, 15, 0, 0))
 
         page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(page)
@@ -205,19 +191,45 @@ class MainActivity : Activity() {
     }
 
     private fun buildThemeButtons() {
-        for (i in 0 until themeContainer.childCount) {
-            val row = themeContainer.getChildAt(i) as LinearLayout
-            for (j in 0 until row.childCount) {
-                val theme = themes[i * 2 + j]
-                val button = row.getChildAt(j) as Button
-                button.text = (if (theme.id == selectedTheme) "✓  " else "") + theme.title + "\n" + theme.subtitle
-                button.alpha = if (theme.id == selectedTheme) 1f else 0.72f
+        themeContainer.removeAllViews()
+        themes.chunked(2).forEach { pair ->
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            pair.forEach { theme ->
+                val selected = theme.id == selectedTheme
+                val tile = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    setPadding(dp(8), dp(12), dp(8), dp(10))
+                    background = if (selected) {
+                        gradient(intArrayOf(theme.accent, theme.background, theme.background, 0xFF34105C.toInt()), dp(18).toFloat(), theme.accent, dp(2))
+                    } else {
+                        solid(0xFF111631.toInt(), dp(18).toFloat(), 0xFF30365F.toInt())
+                    }
+                    setOnClickListener {
+                        selectedTheme = theme.id
+                        prefs.edit().putString("theme", selectedTheme).apply()
+                        buildThemeButtons()
+                        refreshPreview()
+                    }
+                }
+                val sample = text("14:37", 26f, theme.text, true).apply { gravity = Gravity.CENTER; includeFontPadding = false }
+                tile.addView(sample)
+                tile.addView(text("Сб, 19 дек.", 11f, theme.text).apply { gravity = Gravity.CENTER })
+                val name = text((if (selected) "✓  " else "") + theme.title, 12f, if (selected) Color.WHITE else 0xFFADB6D5.toInt(), true)
+                name.gravity = Gravity.CENTER
+                tile.addView(name, params(0, 7, 0, 0))
+                row.addView(tile, LinearLayout.LayoutParams(0, dp(112), 1f).apply {
+                    setMargins(dp(3), dp(4), dp(5), dp(7))
+                })
             }
+            themeContainer.addView(row)
         }
     }
 
     private fun updateFormatLabel() {
-        formatButton.text = if (prefs.getBoolean("24h", true)) "24 часа  •  переключить" else "12 часов  •  переключить"
+        if (::formatButton.isInitialized) {
+            formatButton.text = if (prefs.getBoolean("24h", true)) "24 часа  ▾" else "12 часов  ▾"
+        }
     }
 
     private fun refreshPreview() {
@@ -226,38 +238,42 @@ class MainActivity : Activity() {
         val now = ZonedDateTime.now(ZoneId.of("Europe/Minsk"))
         val pattern = if (prefs.getBoolean("24h", true)) "HH:mm" else "hh:mm a"
         previewTime.text = now.format(DateTimeFormatter.ofPattern(pattern, Locale("ru")))
-        previewTime.setTextColor(theme.textColor)
-        previewDate.text = now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale("ru")))
-            .replaceFirstChar { it.uppercase(Locale("ru")) } + " · Минск"
+        previewTime.setTextColor(theme.text)
+        previewDate.text = now.format(DateTimeFormatter.ofPattern("EEE, d MMMM", Locale("ru"))
+            .withLocale(Locale("ru"))) + "  ·  Беларусь"
         previewDate.visibility = if (prefs.getBoolean("show_date", true)) View.VISIBLE else View.GONE
-        previewCardBackground(theme.background)
+        opacityLabel.text = "Прозрачность фона: ${prefs.getInt("opacity", 90)}%"
     }
 
-    private fun previewCardBackground(color: Int) {
-        (previewTime.parent as? LinearLayout)?.setBackgroundColor(color)
+    private fun checkExactAlarmAccess() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        val alarmManager = getSystemService(ALARM_SERVICE) as AlarmManager
+        if (alarmManager.canScheduleExactAlarms()) return
+        AlertDialog.Builder(this)
+            .setTitle("Точное обновление времени")
+            .setMessage("Чтобы виджет обновлялся вовремя, Android должен разрешить точные будильники. Интернет и GPS не нужны.")
+            .setPositiveButton("Открыть настройки") { _, _ ->
+                startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName")))
+            }
+            .setNegativeButton("Позже", null)
+            .show()
     }
 
-    private fun sectionTitle(value: String) = label(value, 18f, Color.WHITE, true).also {
-        it.setPadding(0, dp(4), 0, dp(8))
+    private fun sectionTitle(value: String) = text(value, 18f, Color.WHITE, true).apply {
+        setPadding(dp(2), dp(3), 0, dp(9))
     }
 
     private fun settingRow(title: String, subtitle: String, action: View): LinearLayout {
         val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; orientation = LinearLayout.HORIZONTAL }
-        val text = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        text.addView(label(title, 15f, Color.WHITE, true))
-        text.addView(label(subtitle, 11f, 0xFF8993B2.toInt()))
-        row.addView(text, LinearLayout.LayoutParams(0, -2, 1f))
-        row.addView(action)
+        val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        labels.addView(text(title, 14f, Color.WHITE, true))
+        labels.addView(text(subtitle, 11f, 0xFF9CA6C7.toInt()))
+        row.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
+        row.addView(action, LinearLayout.LayoutParams(dp(132), dp(44)))
         return row
     }
 
-    private fun card(color: Int) = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(dp(16), dp(16), dp(16), dp(16))
-        setBackgroundColor(color)
-    }
-
-    private fun label(value: String, size: Float, color: Int, bold: Boolean = false) =
+    private fun text(value: String, size: Float, color: Int, bold: Boolean = false) =
         TextView(this).apply {
             text = value
             textSize = size
@@ -265,12 +281,33 @@ class MainActivity : Activity() {
             if (bold) typeface = Typeface.DEFAULT_BOLD
         }
 
-    private fun margin(left: Int, top: Int, right: Int, bottom: Int) =
+    private fun solid(color: Int, radius: Float, stroke: Int = Color.TRANSPARENT) =
+        GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = radius
+            if (stroke != Color.TRANSPARENT) setStroke(dp(1), stroke)
+        }
+
+    private fun gradient(colors: IntArray, radius: Float, stroke: Int = Color.TRANSPARENT, strokeWidth: Int = 0) =
+        GradientDrawable(GradientDrawable.Orientation.TL_BR, colors).apply {
+            cornerRadius = radius
+            if (stroke != Color.TRANSPARENT && strokeWidth > 0) setStroke(strokeWidth, stroke)
+        }
+
+    private fun params(left: Int, top: Int, right: Int, bottom: Int) =
         LinearLayout.LayoutParams(-1, -2).apply {
             setMargins(dp(left), dp(top), dp(right), dp(bottom))
         }
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
-    data class Theme(val id: String, val title: String, val background: Int, val textColor: Int, val accent: Int, val subtitle: String)
+    data class Theme(
+        val id: String,
+        val title: String,
+        val subtitle: String,
+        val background: Int,
+        val text: Int,
+        val accent: Int,
+        val secondaryAccent: Int
+    )
 }
